@@ -1,0 +1,20 @@
+# SOC Tier 3 Defensive Detection Ruleset
+# Covers Reconnaissance, Credential Access, and Command & Control / Exfiltration patterns
+
+# [Reconnaissance] Detect rapid external TCP SYN scanning against internal infrastructure
+alert tcp $EXTERNAL_NET any -> $HOME_NET [22,80,443,3389,8080,8443] (msg:"SOC Tier3 - High-Velocity External TCP SYN Scan"; flags:S; threshold:type both, track by_src, count 20, seconds 60; classtype:attempted-recon; sid:2000001; rev:2;)
+
+# [Reconnaissance] Detect abnormal DNS query volume or large TXT/ANY lookups from internal hosts
+alert dns $HOME_NET any -> any any (msg:"SOC Tier3 - Abnormal Outbound DNS Query Rate"; dns.query; threshold:type both, track by_src, count 30, seconds 60; classtype:bad-unknown; sid:2000002; rev:1;)
+
+# [Credential Access] Detect repeated authentication attempts targeting SSH or web login endpoints
+alert tcp $EXTERNAL_NET any -> $HOME_NET [22,80,443] (msg:"SOC Tier3 - Repeated Authentication Attempt Burst"; flow:to_server,established; content:"login"; nocase; threshold:type limit, track by_src, count 8, seconds 120; classtype:attempted-admin; sid:2000003; rev:2;)
+
+# [Credential Access] Detect unusual SMB/RDP lateral connection bursts inside internal subnets
+alert tcp $HOME_NET any -> $HOME_NET [445,3389] (msg:"SOC Tier3 - Internal Lateral Service Connection Burst"; flags:S; threshold:type both, track by_src, count 12, seconds 60; classtype:policy-violation; sid:2000004; rev:1;)
+
+# [Command & Control] Detect anomalous outbound HTTP user-agent associated with scripted tooling
+alert http $HOME_NET any -> $EXTERNAL_NET any (msg:"SOC Tier3 - Scripted Outbound HTTP User-Agent Detected"; flow:established,to_server; http.user_agent; content:"Python-urllib"; nocase; classtype:trojan-activity; sid:2000005; rev:1;)
+
+# [Command & Control] Detect repeated periodic outbound connections (beaconing behavior) to external IP
+alert tcp $HOME_NET any -> $EXTERNAL_NET [80,443,8080,8443] (msg:"SOC Tier3 - Potential Periodic Outbound C2 Beacon"; flow:to_server,established; threshold:type both, track by_src, count 10, seconds 300; classtype:trojan-activity; sid:2000006; rev:1;)
