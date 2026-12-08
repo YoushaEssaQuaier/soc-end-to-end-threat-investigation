@@ -1,0 +1,21 @@
+/* 1. Multi-Stage Activity Correlation (Reconnaissance -> Auth Bursts -> Outbound Activity) */
+index=suricata_eve event_type=alert
+| bin _time span=10m
+| stats dc(alert.signature_id) AS distinct_rules values(alert.signature) AS triggered_rules count AS event_count BY _time src_ip dest_ip
+| where distinct_rules >= 2 OR event_count >= 5
+| sort - event_count
+
+/* 2. Prioritizing External vs. Internal Sources Using CIDR Filtering */
+index=suricata_eve event_type=alert
+| where NOT cidrmatch("10.0.0.0/8", src_ip) AND NOT cidrmatch("192.168.0.0/16", src_ip) AND NOT cidrmatch("172.16.0.0/12", src_ip)
+| stats count AS alert_total values(dest_port) AS target_ports earliest(_time) AS first_seen latest(_time) AS last_seen BY src_ip
+| eval duration_sec=last_seen - first_seen
+| convert ctime(first_seen) ctime(last_seen)
+| sort - alert_total
+
+/* 3. False-Positive Reduction via Allowlist Lookup & Baseline Comparison */
+index=suricata_eve event_type=alert
+| lookup known_scanners_or_admins ip AS src_ip OUTPUT reason AS allowlist_reason
+| where isnull(allowlist_reason)
+| stats count BY src_ip alert.signature dest_ip
+| where count > 3
