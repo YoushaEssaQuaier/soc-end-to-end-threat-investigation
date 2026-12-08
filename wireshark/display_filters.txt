@@ -1,0 +1,16 @@
+# Wireshark Display Filters for SOC Tier 1 Packet Triage
+
+# 1. Isolate traffic involving the flagged external IP address
+ip.addr == 185.220.101.4
+
+# 2. Focus on SSH or web login sessions targeting the internal host
+ip.addr == 10.10.5.20 && tcp.port in {22 80 443}
+
+# 3. Filter TCP SYN packets to review connection initiation patterns
+tcp.flags.syn == 1 && tcp.flags.ack == 0
+
+# 4. Inspect outbound HTTP requests and user-agent headers
+http.request && ip.src == 10.10.5.20
+
+# 5. Review DNS queries to spot unusual lookups or domains
+dns.qry.name
