@@ -1,0 +1,35 @@
+name: Validate SOC Investigation Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify project artifacts exist
+        run: |
+          test -f suricata/custom_detection.rules
+          test -f suricata/sample_eve.json
+          test -f splunk/correlation_queries.spl
+          test -f splunk/tuning_strategy.md
+          test -f wireshark/display_filters.txt
+          test -f wireshark/packet_analysis_findings.md
+          test -f reports/Tier1_Incident_Report.md
+
+      - name: Run correlation script
+        run: python pipeline/correlate_investigation.py --eve suricata/sample_eve.json --out investigation_summary.json
+
+      - name: Inspect generated summary
+        run: cat investigation_summary.json
